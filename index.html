@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>資産管理</title>
+  <meta name="claude:search" content="日々の支出と月々の収入・固定費・NISA積立、資産と負債の残高を記録し、月ごとの収支と支出の内訳、純資産の推移を振り返るスマホ向けの家計簿・資産管理アプリ。支出は金額とカテゴリをタップで入力し、月の入力は前月と同じ金額をボタン1回で確定できる。振り返りは横棒と折れ線で表示する。">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-side">
+        <button type="button" id="back-btn" class="text-btn" hidden>‹ 資産</button>
+      </div>
+      <h1 id="screen-title" class="topbar-title">支出</h1>
+      <div class="topbar-side topbar-side-end">
+        <button type="button" id="settings-btn" class="icon-btn" aria-label="設定" hidden>
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></g></svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="banner" class="banner" role="alert" hidden></div>
+
+    <main id="main" class="main">
+      <section id="view-expenses" class="view" aria-label="支出"></section>
+      <section id="view-monthly" class="view" aria-label="月の入力" hidden></section>
+      <section id="view-review" class="view" aria-label="振り返り" hidden></section>
+      <section id="view-assets" class="view" aria-label="資産" hidden></section>
+      <section id="view-settings" class="view" aria-label="設定" hidden></section>
+    </main>
+
+    <nav class="tabbar" aria-label="画面の切り替え">
+      <button type="button" class="tab" data-tab="expenses" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></g></svg>
+        <span>支出</span>
+      </button>
+      <button type="button" class="tab" data-tab="monthly">
+        <span class="tab-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></g></svg>
+          <span id="monthly-dot" class="tab-dot" hidden></span>
+        </span>
+        <span>月の入力</span>
+      </button>
+      <button type="button" class="tab" data-tab="review">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M5 19V11M12 19V5M19 19v-5"/></svg>
+        <span>振り返り</span>
+      </button>
+      <button type="button" class="tab" data-tab="assets">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10 12 4l9 6"/><path d="M5 10v9h14v-9M10 19v-5h4v5"/></g></svg>
+        <span>資産</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 支出の編集 -->
+  <dialog id="expense-dialog" class="sheet" aria-labelledby="expense-dialog-title">
+    <form id="expense-form" method="dialog" novalidate>
+      <h2 id="expense-dialog-title" class="sheet-title">支出を編集</h2>
+      <label class="field">
+        <span class="field-label">日付</span>
+        <input type="date" name="date" required>
+      </label>
+      <label class="field">
+        <span class="field-label">金額（円）</span>
+        <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="amount-input">
+      </label>
+      <fieldset class="field">
+        <legend class="field-label">カテゴリ</legend>
+        <div id="expense-dialog-cats" class="cat-grid"></div>
+      </fieldset>
+      <label class="field">
+        <span class="field-label">メモ（任意）</span>
+        <input type="text" name="memo" maxlength="200" autocomplete="off">
+      </label>
+      <p id="expense-form-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="expense-delete" class="btn btn-danger">削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="expense-cancel" class="btn">キャンセル</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 資産・負債の更新 -->
+  <dialog id="balance-dialog" class="sheet" aria-labelledby="balance-dialog-title">
+    <form id="balance-form" method="dialog" novalidate>
+      <h2 id="balance-dialog-title" class="sheet-title"></h2>
+      <p id="balance-dialog-current" class="muted small"></p>
+      <div class="field-row">
+        <label class="field">
+          <span class="field-label">金額（円）</span>
+          <input type="text" name="amount" inputmode="numeric" pattern="[0-9]*" autocomplete="off" class="amount-input">
+        </label>
+        <label class="field field-date">
+          <span class="field-label">日付</span>
+          <input type="date" name="date" required>
+        </label>
+      </div>
+      <p id="balance-form-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <span class="spacer"></span>
+        <button type="button" id="balance-cancel" class="btn">閉じる</button>
+        <button type="submit" class="btn btn-primary">更新</button>
+      </div>
+      <div>
+        <h3 class="group-title">履歴</h3>
+        <div id="balance-history" class="card"></div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 定義（カテゴリ・月の入力の項目・資産負債の項目）の追加・名前変更 -->
+  <dialog id="def-dialog" class="sheet" aria-labelledby="def-dialog-title">
+    <form id="def-form" method="dialog" novalidate>
+      <h2 id="def-dialog-title" class="sheet-title"></h2>
+      <label class="field">
+        <span class="field-label">名前</span>
+        <input type="text" name="name" maxlength="60" autocomplete="off" required>
+      </label>
+      <label class="field" id="def-group-field">
+        <span class="field-label">まとまり</span>
+        <select name="group">
+          <option value="income">収入</option>
+          <option value="fixed">固定費</option>
+          <option value="investment">NISA積立（支出に含めない）</option>
+        </select>
+      </label>
+      <label class="switch-field" id="def-negative-field">
+        <input type="checkbox" name="allowNegative">
+        <span>マイナスも入力できるようにする（株の損益など）</span>
+      </label>
+      <label class="field" id="def-side-field">
+        <span class="field-label">種類</span>
+        <select name="side">
+          <option value="asset">資産</option>
+          <option value="liability">負債</option>
+        </select>
+      </label>
+      <p id="def-form-error" class="form-error" role="alert" hidden></p>
+      <div class="sheet-actions">
+        <button type="button" id="def-delete" class="btn btn-danger" hidden>削除</button>
+        <span class="spacer"></span>
+        <button type="button" id="def-cancel" class="btn">キャンセル</button>
+        <button type="submit" class="btn btn-primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="confirm-dialog" class="sheet" aria-labelledby="confirm-message">
+    <form id="confirm-form" method="dialog">
+      <p id="confirm-message" class="confirm-message"></p>
+      <div class="sheet-actions">
+        <span class="spacer"></span>
+        <button type="button" id="confirm-cancel" class="btn">キャンセル</button>
+        <button type="button" id="confirm-ok" class="btn btn-primary">OK</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# 公開リポジトリのため、書き出したデータや実際の金額を含むファイルは入れない
+asset-manager-*.json
+*.export.json
+*.csv
+.DS_Store
+node_modules/
